@@ -1,0 +1,138 @@
+<!-- ===== Date range ===== -->
+<div class="filter-bar">
+  <div class="row g-3 align-items-end">
+    <div class="col-6 col-md-3 col-xl-2">
+      <label class="form-label" for="s-start">From</label>
+      <input id="s-start" type="date" class="form-control form-control-sm" [value]="range()?.start ?? ''"
+             [min]="filters().data?.minOrderDate ?? ''" [max]="range()?.end ?? ''"
+             (change)="setStart($any($event.target).value)" />
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+      <label class="form-label" for="s-end">To</label>
+      <input id="s-end" type="date" class="form-control form-control-sm" [value]="range()?.end ?? ''"
+             [min]="range()?.start ?? ''" [max]="filters().data?.maxOrderDate ?? ''"
+             (change)="setEnd($any($event.target).value)" />
+    </div>
+    <div class="col-md-6 col-xl-8">
+      <span class="form-label d-block">Quick ranges (relative to the last order in the data)</span>
+      <div class="d-flex flex-wrap gap-2">
+        @for (p of presets(); track p.label) {
+          <button type="button" class="btn btn-sm" [class.btn-primary]="isActive(p.range)"
+                  [class.btn-outline-secondary]="!isActive(p.range)" (click)="applyPreset(p.range)">
+            {{ p.label }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+  @if (filters().error) {
+    <div class="alert alert-danger mt-3 mb-0">{{ filters().error }}</div>
+  }
+</div>
+
+<!-- ===== Sales between two dates ===== -->
+@if (summary().error) {
+  <div class="alert alert-danger d-flex gap-2" role="alert">
+    <i class="bi bi-exclamation-triangle-fill"></i><span>{{ summary().error }}</span>
+  </div>
+}
+<div class="row g-3 section-gap">
+  @for (card of summaryCards(); track card.label) {
+    <div class="col-6 col-xl-3">
+      <app-kpi-card [label]="card.label" [value]="card.value" [icon]="card.icon" [hint]="card.hint"
+                    [loading]="summary().loading" />
+    </div>
+  }
+</div>
+
+<!-- ===== Daily ===== -->
+<div class="section-gap">
+  <app-panel title="Daily Sales" [subtitle]="range() ? range()!.start + ' → ' + range()!.end + ' · days without orders are not shown' : ''"
+             [loading]="daily().loading" [error]="daily().error" [empty]="!daily().data?.length"
+             emptyMessage="No orders in this date range.">
+    @if (daily().data?.length) {
+      <app-chart [config]="dailyChart()" [height]="300" ariaLabel="Daily sales chart" />
+    }
+  </app-panel>
+</div>
+
+<!-- ===== Monthly + growth ===== -->
+<div class="row g-3 section-gap">
+  <div class="col-xl-6">
+    <app-panel title="Monthly Sales" subtitle="SUM(sales) per month"
+               [loading]="monthly().loading" [error]="monthly().error" [empty]="!monthly().data?.length">
+      @if (monthly().data?.length) {
+        <app-chart [config]="monthlyChart()" [height]="300" ariaLabel="Monthly sales chart" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-xl-6">
+    <app-panel title="Sales Growth (Month over Month)" subtitle="(this month − last month) ÷ last month, computed with LAG() in MySQL"
+               [loading]="monthly().loading" [error]="monthly().error" [empty]="!monthly().data?.length">
+      @if (monthly().data?.length) {
+        <app-chart [config]="growthChart()" [height]="300" ariaLabel="Monthly growth chart" />
+      }
+    </app-panel>
+  </div>
+</div>
+
+<!-- ===== Quarterly + yearly ===== -->
+<div class="row g-3 section-gap">
+  <div class="col-xl-6">
+    <app-panel title="Quarterly Sales" subtitle="GROUP BY YEAR(order_date), QUARTER(order_date)"
+               [loading]="quarterly().loading" [error]="quarterly().error" [empty]="!quarterly().data?.length">
+      @if (quarterly().data?.length) {
+        <app-chart [config]="quarterlyChart()" [height]="300" ariaLabel="Quarterly sales chart" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-xl-6">
+    <app-panel title="Yearly Sales" subtitle="Sales and profit per year, with year-over-year growth"
+               [loading]="yearly().loading" [error]="yearly().error" [empty]="!yearly().data?.length">
+      @if (yearly().data; as years) {
+        <app-chart [config]="yearlyChart()" [height]="200" ariaLabel="Yearly sales chart" />
+        <div class="table-wrap mt-3">
+          <table class="table data-table mb-0">
+            <thead>
+              <tr><th>Year</th><th class="num">Sales</th><th class="num">Growth</th><th class="num">Profit</th><th class="num">Margin</th><th class="num">Orders</th></tr>
+            </thead>
+            <tbody>
+              @for (y of years; track y.period) {
+                <tr>
+                  <td class="fw-medium">{{ y.period }}</td>
+                  <td class="num">{{ money(y.sales) }}</td>
+                  <td class="num" [class.text-gain]="(y.growthPercent ?? 0) > 0" [class.text-loss]="(y.growthPercent ?? 0) < 0">
+                    {{ pct(y.growthPercent) }}
+                  </td>
+                  <td class="num">{{ money(y.profit) }}</td>
+                  <td class="num">{{ plainPct(y.profitMargin) }}</td>
+                  <td class="num">{{ int(y.orders) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-panel>
+  </div>
+</div>
+
+<!-- ===== Profit trends ===== -->
+<div class="row g-3">
+  <div class="col-xl-6">
+    <app-panel title="Profit Trend" subtitle="SUM(profit) per month"
+               [loading]="monthly().loading" [error]="monthly().error" [empty]="!monthly().data?.length">
+      @if (monthly().data?.length) {
+        <app-chart [config]="profitTrendChart()" [height]="300" ariaLabel="Monthly profit trend" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-xl-6">
+    <app-panel title="Profit Margin by Quarter" subtitle="profit ÷ sales × 100"
+               [loading]="quarterly().loading" [error]="quarterly().error" [empty]="!quarterly().data?.length">
+      @if (quarterly().data?.length) {
+        <app-chart [config]="marginChart()" [height]="300" ariaLabel="Quarterly profit margin" />
+      }
+    </app-panel>
+  </div>
+</div>

@@ -1,0 +1,118 @@
+<!-- Region revenue & profit -->
+<div class="row g-3 section-gap">
+  <div class="col-lg-6">
+    <app-panel title="Region-wise Revenue" subtitle="SUM(sales) per region"
+               [loading]="regions().loading" [error]="regions().error" [empty]="!regions().data?.length">
+      @if (regions().data?.length) {
+        <app-chart [config]="regionRevenueChart()" [height]="280" ariaLabel="Region revenue chart" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-lg-6">
+    <app-panel title="Region-wise Profit" subtitle="SUM(profit) per region"
+               [loading]="regions().loading" [error]="regions().error" [empty]="!regions().data?.length">
+      @if (regions().data?.length) {
+        <app-chart [config]="regionProfitChart()" [height]="280" ariaLabel="Region profit chart" />
+      }
+    </app-panel>
+  </div>
+</div>
+
+<!-- Ranking table -->
+<div class="section-gap">
+  <app-panel title="Top Performing Regions" subtitle="Ranked by revenue with RANK() OVER (ORDER BY SUM(sales) DESC)"
+             [loading]="regions().loading" [error]="regions().error" [empty]="!regions().data?.length">
+    @if (regions().data; as rows) {
+      <div class="table-wrap">
+        <table class="table data-table mb-0">
+          <thead>
+            <tr>
+              <th>Rank</th><th>Region</th><th class="num">Revenue</th><th class="num">Profit</th>
+              <th class="num">Profit margin</th><th class="num">Orders</th><th class="num">Customers</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rows; track r.region) {
+              <tr>
+                <td>
+                  @if (r.salesRank === 1) {
+                    <span class="badge text-bg-primary"><i class="bi bi-trophy-fill me-1"></i>#1</span>
+                  } @else {
+                    <span class="badge text-bg-light">#{{ r.salesRank }}</span>
+                  }
+                </td>
+                <td class="fw-medium">{{ r.region }}</td>
+                <td class="num">{{ money(r.sales) }}</td>
+                <td class="num" [class.text-loss]="r.profit < 0">{{ money(r.profit) }}</td>
+                <td class="num">{{ pct(r.profitMargin) }}</td>
+                <td class="num">{{ int(r.orders) }}</td>
+                <td class="num">{{ int(r.customers) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </app-panel>
+</div>
+
+<!-- Drill-down filters -->
+<div class="filter-bar">
+  <div class="row g-3 align-items-end">
+    <div class="col-sm-6 col-lg-3">
+      <label class="form-label" for="r-region">Region</label>
+      <select id="r-region" class="form-select form-select-sm" (change)="setRegion($any($event.target).value)">
+        <option value="" [selected]="!selection().region">All regions</option>
+        @for (r of filters().data?.regions ?? []; track r) {
+          <option [value]="r" [selected]="r === selection().region">{{ r }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <label class="form-label" for="r-state">State (city chart)</label>
+      <select id="r-state" class="form-select form-select-sm" (change)="setState($any($event.target).value)">
+        <option value="" [selected]="!selection().state">All states</option>
+        @for (s of stateNames(); track s) {
+          <option [value]="s" [selected]="s === selection().state">{{ s }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-lg-6 text-secondary small">
+      <i class="bi bi-info-circle me-1"></i>
+      Choosing a region re-runs both queries below with <code>WHERE r.region_name = :region</code>.
+    </div>
+  </div>
+</div>
+
+<!-- State & city charts -->
+<div class="row g-3">
+  <div class="col-xl-6">
+    <app-panel title="State-wise Revenue" [subtitle]="'Top ' + selection().stateLimit + ' states' + (selection().region ? ' in ' + selection().region : '')"
+               [loading]="states().loading" [error]="states().error" [empty]="!states().data?.length">
+      <select panel-actions class="form-select form-select-sm w-auto" aria-label="Number of states"
+              (change)="setStateLimit(+$any($event.target).value)">
+        @for (n of limits; track n) {
+          <option [value]="n" [selected]="n === selection().stateLimit">Top {{ n }}</option>
+        }
+      </select>
+      @if (states().data?.length) {
+        <app-chart [config]="stateChart()" [height]="stateChartHeight()" ariaLabel="State revenue chart" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-xl-6">
+    <app-panel title="City-wise Revenue"
+               [subtitle]="'Top ' + selection().cityLimit + ' cities' + (selection().state ? ' in ' + selection().state : selection().region ? ' in ' + selection().region : '')"
+               [loading]="cities().loading" [error]="cities().error" [empty]="!cities().data?.length">
+      <select panel-actions class="form-select form-select-sm w-auto" aria-label="Number of cities"
+              (change)="setCityLimit(+$any($event.target).value)">
+        @for (n of limits; track n) {
+          <option [value]="n" [selected]="n === selection().cityLimit">Top {{ n }}</option>
+        }
+      </select>
+      @if (cities().data?.length) {
+        <app-chart [config]="cityChart()" [height]="cityChartHeight()" ariaLabel="City revenue chart" />
+      }
+    </app-panel>
+  </div>
+</div>

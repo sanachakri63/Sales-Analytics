@@ -1,0 +1,119 @@
+<!-- KPI cards -->
+@if (summary().error) {
+  <div class="alert alert-danger d-flex gap-2" role="alert">
+    <i class="bi bi-exclamation-triangle-fill"></i><span>{{ summary().error }}</span>
+  </div>
+}
+<div class="row g-3 section-gap">
+  @for (card of kpiCards(); track card.label) {
+    <div class="col-6 col-xl-3">
+      <app-kpi-card [label]="card.label" [value]="card.value" [icon]="card.icon" [hint]="card.hint"
+                    [loading]="summary().loading" />
+    </div>
+  }
+</div>
+
+<div class="row g-3 section-gap">
+  <div class="col-xl-7">
+    <app-panel title="Top 10 Customers" subtitle="Highest revenue customers, with the profit they generated"
+               [loading]="top().loading" [error]="top().error" [empty]="!top().data?.length">
+      @if (top().data?.length) {
+        <app-chart [config]="topChart()" [height]="420" ariaLabel="Top 10 customers chart" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-xl-5">
+    <app-panel title="Segment-wise Sales" subtitle="Consumer vs Corporate vs Home Office"
+               [loading]="segments().loading" [error]="segments().error" [empty]="!segments().data?.length">
+      @if (segments().data?.length) {
+        <app-chart [config]="segmentChart()" [height]="240" ariaLabel="Segment sales chart" />
+        <div class="table-wrap mt-3">
+          <table class="table data-table mb-0">
+            <thead>
+              <tr><th>Segment</th><th class="num">Sales</th><th class="num">Share</th><th class="num">Profit</th><th class="num">Customers</th></tr>
+            </thead>
+            <tbody>
+              @for (s of segmentShare(); track s.segment) {
+                <tr>
+                  <td class="fw-medium">{{ s.segment }}</td>
+                  <td class="num">{{ money(s.sales) }}</td>
+                  <td class="num">{{ pct(s.share) }}</td>
+                  <td class="num">{{ money(s.profit) }}</td>
+                  <td class="num">{{ int(s.customers) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-panel>
+  </div>
+</div>
+
+<!-- Customer-wise revenue & profit -->
+<app-panel title="Customer-wise Revenue & Profit"
+           subtitle="Every customer, grouped and sorted in MySQL. Click a column header to sort."
+           [loading]="customers().loading && !page()" [error]="customers().error"
+           [empty]="!!page() && page()!.totalElements === 0" emptyMessage="No customers match your search.">
+  <span panel-actions>
+    @if (customers().loading && page()) {
+      <span class="badge text-bg-light"><span class="spinner-border spinner-border-sm me-1"></span>Updating…</span>
+    }
+  </span>
+
+  <div class="row g-2 mb-3">
+    <div class="col-md-7">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input class="form-control" placeholder="Search customer name or ID" aria-label="Search customers"
+               [value]="query().search" (input)="setFilter('search', $any($event.target).value)" />
+      </div>
+    </div>
+    <div class="col-md-5">
+      <select class="form-select form-select-sm" aria-label="Segment" (change)="setFilter('segment', $any($event.target).value)">
+        <option value="" [selected]="!query().segment">All segments</option>
+        @for (s of filters().data?.segments ?? []; track s) {
+          <option [value]="s" [selected]="s === query().segment">{{ s }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (page(); as p) {
+    <div class="table-wrap" [class.loading]="customers().loading">
+      <table class="table table-hover data-table">
+        <thead>
+          <tr>
+            <th>Customer ID</th>
+            <th><button class="sort-btn" [class.active]="query().sortBy === 'customerName'" (click)="setSort('customerName')">
+              Customer <i class="bi" [class]="sortIcon('customerName')"></i></button></th>
+            <th>Segment</th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'revenue'" (click)="setSort('revenue')">
+              Revenue <i class="bi" [class]="sortIcon('revenue')"></i></button></th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'profit'" (click)="setSort('profit')">
+              Profit <i class="bi" [class]="sortIcon('profit')"></i></button></th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'orders'" (click)="setSort('orders')">
+              Orders <i class="bi" [class]="sortIcon('orders')"></i></button></th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'unitsSold'" (click)="setSort('unitsSold')">
+              Units <i class="bi" [class]="sortIcon('unitsSold')"></i></button></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of p.content; track c.customerId) {
+            <tr>
+              <td class="text-secondary text-nowrap">{{ c.customerId }}</td>
+              <td class="fw-medium text-nowrap">{{ c.customerName }}</td>
+              <td><span class="badge badge-soft">{{ c.segment }}</span></td>
+              <td class="num">{{ money2(c.revenue) }}</td>
+              <td class="num" [class.text-loss]="c.profit < 0" [class.text-gain]="c.profit > 0">{{ money2(c.profit) }}</td>
+              <td class="num">{{ int(c.orders) }}</td>
+              <td class="num">{{ int(c.unitsSold) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="p.page" [size]="p.size" [totalElements]="p.totalElements" [totalPages]="p.totalPages"
+                    (pageChange)="setPage($event)" (sizeChange)="setSize($event)" />
+  }
+</app-panel>

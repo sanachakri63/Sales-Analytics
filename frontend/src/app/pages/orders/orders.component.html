@@ -1,0 +1,150 @@
+<!-- ===== Filters ===== -->
+<form class="filter-bar" (submit)="$event.preventDefault()">
+  <div class="row g-3 align-items-end">
+    <div class="col-sm-6 col-lg-3 col-xxl-2">
+      <label class="form-label" for="f-order">Order ID</label>
+      <div class="input-group input-group-sm">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input id="f-order" class="form-control" placeholder="e.g. CA-2017" [value]="query().orderId"
+               (input)="setFilter('orderId', $any($event.target).value)" />
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3 col-xxl-2">
+      <label class="form-label" for="f-customer">Customer name</label>
+      <div class="input-group input-group-sm">
+        <span class="input-group-text"><i class="bi bi-person"></i></span>
+        <input id="f-customer" class="form-control" placeholder="e.g. Claire" [value]="query().customerName"
+               (input)="setFilter('customerName', $any($event.target).value)" />
+      </div>
+    </div>
+    <div class="col-6 col-lg-3 col-xxl-1">
+      <label class="form-label" for="f-region">Region</label>
+      <select id="f-region" class="form-select form-select-sm" (change)="setFilter('region', $any($event.target).value)">
+        <option value="" [selected]="!query().region">All</option>
+        @for (r of filters().data?.regions ?? []; track r) {
+          <option [value]="r" [selected]="r === query().region">{{ r }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-6 col-lg-3 col-xxl-2">
+      <label class="form-label" for="f-category">Category</label>
+      <select id="f-category" class="form-select form-select-sm" (change)="setFilter('category', $any($event.target).value)">
+        <option value="" [selected]="!query().category">All</option>
+        @for (c of filters().data?.categories ?? []; track c) {
+          <option [value]="c" [selected]="c === query().category">{{ c }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-6 col-lg-3 col-xxl-1">
+      <label class="form-label" for="f-start">From</label>
+      <input id="f-start" type="date" class="form-control form-control-sm" [value]="query().startDate"
+             [min]="filters().data?.minOrderDate ?? ''" [max]="filters().data?.maxOrderDate ?? ''"
+             (change)="setFilter('startDate', $any($event.target).value)" />
+    </div>
+    <div class="col-6 col-lg-3 col-xxl-1">
+      <label class="form-label" for="f-end">To</label>
+      <input id="f-end" type="date" class="form-control form-control-sm" [value]="query().endDate"
+             [min]="filters().data?.minOrderDate ?? ''" [max]="filters().data?.maxOrderDate ?? ''"
+             (change)="setFilter('endDate', $any($event.target).value)" />
+    </div>
+    <div class="col-6 col-lg-3 col-xxl-1">
+      <label class="form-label" for="f-sort">Sort by</label>
+      <select id="f-sort" class="form-select form-select-sm" (change)="setSort($any($event.target).value, query().direction)">
+        @for (s of sortOptions; track s.key) {
+          <option [value]="s.key" [selected]="s.key === query().sortBy">{{ s.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-12 col-sm-6 col-lg-3 col-xxl-2">
+      <span class="form-label d-block">Order</span>
+      <div class="d-flex gap-2">
+        <div class="btn-group btn-group-sm flex-grow-1 text-nowrap" role="group" aria-label="Sort direction">
+          <button type="button" class="btn" [class.btn-primary]="query().direction === 'desc'"
+                  [class.btn-outline-secondary]="query().direction !== 'desc'" (click)="setDirection('desc')">
+            <i class="bi bi-sort-down"></i> High→Low
+          </button>
+          <button type="button" class="btn" [class.btn-primary]="query().direction === 'asc'"
+                  [class.btn-outline-secondary]="query().direction !== 'asc'" (click)="setDirection('asc')">
+            <i class="bi bi-sort-up"></i> Low→High
+          </button>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="reset()" title="Clear all filters">
+          <i class="bi bi-x-circle"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</form>
+
+<!-- ===== Table ===== -->
+<app-panel title="Order lines"
+           subtitle="Filtering, sorting and pagination all run in MySQL. One row = one product inside an order."
+           [loading]="orders().loading && !page()" [error]="orders().error"
+           [empty]="!!page() && page()!.totalElements === 0"
+           emptyMessage="No orders match these filters. Try clearing some of them.">
+  <span panel-actions>
+    @if (orders().loading && page()) {
+      <span class="badge text-bg-light"><span class="spinner-border spinner-border-sm me-1"></span>Updating…</span>
+    }
+  </span>
+
+  @if (page(); as p) {
+    <div class="table-wrap" [class.loading]="orders().loading">
+      <table class="table table-hover data-table">
+        <thead>
+          <tr>
+            <th>Order ID</th>
+            <th><button class="sort-btn" [class.active]="query().sortBy === 'orderDate'" (click)="setSort('orderDate')">
+              Order Date <i class="bi" [class]="sortIcon('orderDate')"></i></button></th>
+            <th>Ship Date</th>
+            <th><button class="sort-btn" [class.active]="query().sortBy === 'customerName'" (click)="setSort('customerName')">
+              Customer <i class="bi" [class]="sortIcon('customerName')"></i></button></th>
+            <th>Segment</th>
+            <th>Region</th>
+            <th>Product</th>
+            <th>Category</th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'sales'" (click)="setSort('sales')">
+              Sales <i class="bi" [class]="sortIcon('sales')"></i></button></th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'quantity'" (click)="setSort('quantity')">
+              Qty <i class="bi" [class]="sortIcon('quantity')"></i></button></th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'discount'" (click)="setSort('discount')">
+              Discount <i class="bi" [class]="sortIcon('discount')"></i></button></th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'profit'" (click)="setSort('profit')">
+              Profit <i class="bi" [class]="sortIcon('profit')"></i></button></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of p.content; track o.rowId) {
+            <tr>
+              <td class="text-nowrap fw-medium">{{ o.orderId }}</td>
+              <td class="text-nowrap">{{ o.orderDate }}</td>
+              <td class="text-nowrap text-secondary">{{ o.shipDate }}</td>
+              <td class="text-nowrap">{{ o.customerName }}</td>
+              <td><span class="badge badge-soft">{{ o.segment }}</span></td>
+              <td>{{ o.region }}</td>
+              <td class="truncate" [title]="o.productName">{{ o.productName }}</td>
+              <td class="text-nowrap">{{ o.category }}</td>
+              <td class="num">{{ money(o.sales) }}</td>
+              <td class="num">{{ int(o.quantity) }}</td>
+              <td class="num">{{ pct(o.discount) }}</td>
+              <td class="num" [class.text-loss]="o.profit < 0" [class.text-gain]="o.profit > 0">{{ money(o.profit) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination [page]="p.page" [size]="p.size" [totalElements]="p.totalElements" [totalPages]="p.totalPages"
+                    (pageChange)="setPage($event)" (sizeChange)="setSize($event)" />
+  }
+</app-panel>
+
+<!-- ===== Learning aid: the exact request ===== -->
+<div class="panel mt-3">
+  <div class="d-flex align-items-center gap-2 mb-2">
+    <i class="bi bi-arrow-left-right text-primary"></i>
+    <strong class="small">Request sent to Spring Boot</strong>
+    <span class="small text-secondary">(changes every time you touch a filter)</span>
+  </div>
+  <div class="request-box">{{ requestUrl() }}</div>
+</div>

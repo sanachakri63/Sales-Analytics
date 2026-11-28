@@ -1,0 +1,183 @@
+<!-- KPI cards -->
+@if (summary().error) {
+  <div class="alert alert-danger d-flex gap-2" role="alert">
+    <i class="bi bi-exclamation-triangle-fill"></i><span>{{ summary().error }}</span>
+  </div>
+}
+<div class="row g-3 section-gap">
+  @for (card of kpiCards(); track card.label) {
+    <div class="col-6 col-xl-3">
+      <app-kpi-card [label]="card.label" [value]="card.value" [icon]="card.icon" [hint]="card.hint"
+                    [loading]="summary().loading" />
+    </div>
+  }
+</div>
+
+<!-- Top-10 rankings -->
+<div class="row g-3 section-gap">
+  <div class="col-xl-6">
+    <app-panel title="Best-selling Products" subtitle="Top 10 by units sold · ORDER BY SUM(quantity) DESC"
+               [loading]="bestSelling().loading" [error]="bestSelling().error" [empty]="!bestSelling().data?.length">
+      @if (bestSelling().data?.length) {
+        <app-chart [config]="bestSellingChart()" [height]="360" ariaLabel="Best-selling products" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-xl-6">
+    <app-panel title="Highest Revenue Products" subtitle="Top 10 by SUM(sales)"
+               [loading]="topRevenue().loading" [error]="topRevenue().error" [empty]="!topRevenue().data?.length">
+      @if (topRevenue().data?.length) {
+        <app-chart [config]="topRevenueChart()" [height]="360" ariaLabel="Highest revenue products" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-xl-6">
+    <app-panel title="Highest Profit Products" subtitle="Top 10 by SUM(profit)"
+               [loading]="topProfit().loading" [error]="topProfit().error" [empty]="!topProfit().data?.length">
+      @if (topProfit().data?.length) {
+        <app-chart [config]="topProfitChart()" [height]="360" ariaLabel="Highest profit products" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-xl-6">
+    <app-panel title="Lowest Profit Products" subtitle="10 biggest losses · ORDER BY SUM(profit) ASC"
+               [loading]="lowestProfit().loading" [error]="lowestProfit().error" [empty]="!lowestProfit().data?.length">
+      @if (lowestProfit().data?.length) {
+        <app-chart [config]="lowestProfitChart()" [height]="360" ariaLabel="Lowest profit products" />
+      }
+    </app-panel>
+  </div>
+</div>
+
+<!-- Category performance -->
+<div class="row g-3 section-gap">
+  <div class="col-xl-5">
+    <app-panel title="Category Performance" subtitle="Sales vs profit for each category"
+               [loading]="categories().loading" [error]="categories().error" [empty]="!categories().data?.length">
+      @if (categories().data; as cats) {
+        <app-chart [config]="categoryChart()" [height]="260" ariaLabel="Category performance chart" />
+        <div class="table-wrap mt-3">
+          <table class="table data-table mb-0">
+            <thead>
+              <tr><th>Category</th><th class="num">Sales</th><th class="num">Profit</th><th class="num">Margin</th><th class="num">Units</th></tr>
+            </thead>
+            <tbody>
+              @for (c of cats; track c.category) {
+                <tr>
+                  <td class="fw-medium">{{ c.category }}</td>
+                  <td class="num">{{ money(c.sales) }}</td>
+                  <td class="num" [class.text-loss]="c.profit < 0">{{ money(c.profit) }}</td>
+                  <td class="num">{{ pct(c.profitMargin) }}</td>
+                  <td class="num">{{ int(c.quantity) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-panel>
+  </div>
+  <div class="col-xl-7">
+    <app-panel title="Subcategory Performance" subtitle="Profit per sub-category · red = the sub-category loses money"
+               [loading]="subCategories().loading" [error]="subCategories().error" [empty]="!subCategories().data?.length">
+      @if (subCategories().data?.length) {
+        <app-chart [config]="subCategoryProfitChart()" [height]="300" ariaLabel="Sub-category profit chart" />
+        <div class="table-wrap mt-3" style="max-height: 260px; overflow-y: auto">
+          <table class="table data-table mb-0">
+            <thead>
+              <tr><th>Sub-category</th><th>Category</th><th class="num">Sales</th><th class="num">Profit</th><th class="num">Margin</th></tr>
+            </thead>
+            <tbody>
+              @for (s of subCategories().data; track s.subCategory) {
+                <tr>
+                  <td class="fw-medium">{{ s.subCategory }}</td>
+                  <td class="text-secondary">{{ s.category }}</td>
+                  <td class="num">{{ money(s.sales) }}</td>
+                  <td class="num" [class.text-loss]="s.profit < 0">{{ money(s.profit) }}</td>
+                  <td class="num" [class.text-loss]="s.profitMargin < 0">{{ pct(s.profitMargin) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-panel>
+  </div>
+</div>
+
+<!-- All products table -->
+<app-panel title="All Products" subtitle="Search, filter and sort run in MySQL (GROUP BY product + ORDER BY + LIMIT/OFFSET)"
+           [loading]="products().loading && !page()" [error]="products().error"
+           [empty]="!!page() && page()!.totalElements === 0" emptyMessage="No products match your search.">
+  <span panel-actions>
+    @if (products().loading && page()) {
+      <span class="badge text-bg-light"><span class="spinner-border spinner-border-sm me-1"></span>Updating…</span>
+    }
+  </span>
+
+  <div class="row g-2 mb-3">
+    <div class="col-md-5">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input class="form-control" placeholder="Search product name or ID" aria-label="Search products"
+               [value]="query().search" (input)="setFilter('search', $any($event.target).value)" />
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <select class="form-select form-select-sm" aria-label="Category" (change)="setFilter('category', $any($event.target).value)">
+        <option value="" [selected]="!query().category">All categories</option>
+        @for (c of filters().data?.categories ?? []; track c) {
+          <option [value]="c" [selected]="c === query().category">{{ c }}</option>
+        }
+      </select>
+    </div>
+    <div class="col-6 col-md-4">
+      <select class="form-select form-select-sm" aria-label="Sub-category" (change)="setFilter('subCategory', $any($event.target).value)">
+        <option value="" [selected]="!query().subCategory">All sub-categories</option>
+        @for (s of subCategoryOptions(); track s) {
+          <option [value]="s" [selected]="s === query().subCategory">{{ s }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (page(); as p) {
+    <div class="table-wrap" [class.loading]="products().loading">
+      <table class="table table-hover data-table">
+        <thead>
+          <tr>
+            <th>Product ID</th>
+            <th><button class="sort-btn" [class.active]="query().sortBy === 'productName'" (click)="setSort('productName')">
+              Product <i class="bi" [class]="sortIcon('productName')"></i></button></th>
+            <th>Category</th>
+            <th>Sub-category</th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'revenue'" (click)="setSort('revenue')">
+              Revenue <i class="bi" [class]="sortIcon('revenue')"></i></button></th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'profit'" (click)="setSort('profit')">
+              Profit <i class="bi" [class]="sortIcon('profit')"></i></button></th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'unitsSold'" (click)="setSort('unitsSold')">
+              Units <i class="bi" [class]="sortIcon('unitsSold')"></i></button></th>
+            <th class="num"><button class="sort-btn" [class.active]="query().sortBy === 'orders'" (click)="setSort('orders')">
+              Orders <i class="bi" [class]="sortIcon('orders')"></i></button></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of p.content; track r.productId + r.productName) {
+            <tr>
+              <td class="text-nowrap text-secondary">{{ r.productId }}</td>
+              <td class="truncate fw-medium" [title]="r.productName">{{ r.productName }}</td>
+              <td>{{ r.category }}</td>
+              <td>{{ r.subCategory }}</td>
+              <td class="num">{{ money2(r.revenue) }}</td>
+              <td class="num" [class.text-loss]="r.profit < 0" [class.text-gain]="r.profit > 0">{{ money2(r.profit) }}</td>
+              <td class="num">{{ int(r.unitsSold) }}</td>
+              <td class="num">{{ int(r.orders) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="p.page" [size]="p.size" [totalElements]="p.totalElements" [totalPages]="p.totalPages"
+                    (pageChange)="setPage($event)" (sizeChange)="setSize($event)" />
+  }
+</app-panel>

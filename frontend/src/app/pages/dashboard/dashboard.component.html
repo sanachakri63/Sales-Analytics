@@ -1,0 +1,84 @@
+<!-- KPI cards -->
+@if (kpis().error) {
+  <div class="alert alert-danger d-flex gap-2" role="alert">
+    <i class="bi bi-exclamation-triangle-fill"></i><span>{{ kpis().error }}</span>
+  </div>
+}
+<div class="row g-3 section-gap">
+  @for (card of kpiCards(); track card.label) {
+    <div class="col-6 col-md-4 col-xl">
+      <app-kpi-card [label]="card.label" [value]="card.value" [icon]="card.icon" [hint]="card.hint"
+                    [loading]="kpis().loading" />
+    </div>
+  }
+</div>
+
+<!-- Monthly trends -->
+<div class="row g-3 section-gap">
+  <div class="col-xl-6">
+    <app-panel title="Monthly Sales Trend" subtitle="Total sales per month · GROUP BY DATE_FORMAT(order_date, '%Y-%m')"
+               [loading]="monthly().loading" [error]="monthly().error" [empty]="!monthly().data?.length">
+      @if (monthly().data?.length) {
+        <app-chart [config]="monthlySalesChart()" [height]="300" ariaLabel="Monthly sales line chart" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-xl-6">
+    <app-panel title="Monthly Profit Trend" subtitle="Total profit per month · red bars are loss-making months"
+               [loading]="monthly().loading" [error]="monthly().error" [empty]="!monthly().data?.length">
+      @if (monthly().data?.length) {
+        <app-chart [config]="monthlyProfitChart()" [height]="300" ariaLabel="Monthly profit bar chart" />
+      }
+    </app-panel>
+  </div>
+</div>
+
+<!-- Category / region -->
+<div class="row g-3 section-gap">
+  <div class="col-lg-6">
+    <app-panel title="Category-wise Sales" subtitle="Sales and profit per category"
+               [loading]="categories().loading" [error]="categories().error" [empty]="!categories().data?.length">
+      @if (categories().data?.length) {
+        <app-chart [config]="categoryChart()" [height]="300" ariaLabel="Category sales bar chart" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-lg-6">
+    <app-panel title="Region-wise Sales" subtitle="Sales and profit per region"
+               [loading]="regions().loading" [error]="regions().error" [empty]="!regions().data?.length">
+      @if (regions().data?.length) {
+        <app-chart [config]="regionChart()" [height]="300" ariaLabel="Region sales bar chart" />
+      }
+    </app-panel>
+  </div>
+</div>
+
+<!-- Sub-categories -->
+<div class="section-gap">
+  <app-panel title="Subcategory-wise Sales" subtitle="All 17 sub-categories, highest sales first"
+             [loading]="subCategories().loading" [error]="subCategories().error" [empty]="!subCategories().data?.length">
+    @if (subCategories().data?.length) {
+      <app-chart [config]="subCategoryChart()" [height]="460" ariaLabel="Sub-category sales bar chart" />
+    }
+  </app-panel>
+</div>
+
+<!-- Top 10s -->
+<div class="row g-3">
+  <div class="col-xl-6">
+    <app-panel title="Top 10 Products by Revenue" subtitle="ORDER BY revenue DESC LIMIT 10 · hover for full names"
+               [loading]="topProducts().loading" [error]="topProducts().error" [empty]="!topProducts().data?.length">
+      @if (topProducts().data?.length) {
+        <app-chart [config]="topProductsChart()" [height]="380" ariaLabel="Top products bar chart" />
+      }
+    </app-panel>
+  </div>
+  <div class="col-xl-6">
+    <app-panel title="Top 10 Customers by Revenue" subtitle="ORDER BY revenue DESC LIMIT 10"
+               [loading]="topCustomers().loading" [error]="topCustomers().error" [empty]="!topCustomers().data?.length">
+      @if (topCustomers().data?.length) {
+        <app-chart [config]="topCustomersChart()" [height]="380" ariaLabel="Top customers bar chart" />
+      }
+    </app-panel>
+  </div>
+</div>
